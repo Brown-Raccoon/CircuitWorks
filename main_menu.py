@@ -1,0 +1,214 @@
+import pygame
+#world generation
+import world_generation_settings
+#character creator
+import character_creator
+import world_load_settings
+
+#variables
+#main game running variable
+running = True
+
+#color constants
+
+STEEL = (55, 59, 64)
+RED = (255, 0, 0)
+LIGHT_RED = (255, 102, 102)
+WHITE = (255, 255, 255)
+GRAY = (128, 128, 128)
+DARK_GRAY = (64, 64, 64)
+BLUE = (0, 0, 255)
+
+#start screen
+pygame.init()
+
+#set screen to full screen and get size
+screen = pygame.display.set_mode((0,0),pygame.NOFRAME)
+screen_width, screen_height = screen.get_size()
+
+#set up display screen
+#fontsizes
+title_font = pygame.font.SysFont("arial", 192, bold=True)
+button_font = pygame.font.SysFont("arial", 64)
+character_button_font = pygame.font.SysFont("arial", 36)
+
+
+#create Buttons
+button_width, button_height = 280,80
+#center buttons to the right side of the screen
+button_x = (screen_width - button_width) - 100
+
+#vertical spaceing of buttons
+start_y = 440
+load_y = 630
+settings_y = 740
+quit_y = 850
+
+#create button interactions
+start_rect = pygame.Rect(button_x, start_y, button_width, button_height)
+load_rect = pygame.Rect(button_x, load_y, button_width, button_height)
+settings_rect = pygame.Rect(button_x, settings_y, button_width, button_height)
+quit_rect = pygame.Rect(button_x, quit_y, button_width, button_height)
+
+background_image = pygame.image.load("G-Sugar_Beet.jpg").convert()
+background_image = pygame.transform.scale(background_image, (screen_width, screen_height))
+#size the character button to fit its label with some padding
+character_text_w, character_text_h = character_button_font.size("Create Character")
+character_w, character_h = max(280, character_text_w + 40), max(60, character_text_h + 20)
+character_x = (screen_width - character_w)//2
+character_y = quit_y + 80
+create_character_rect = pygame.Rect(character_x, character_y, character_w, character_h)
+
+#track hover state of buttons
+start_hover = False
+load_hover = False
+settings_hover = False
+quit_hover = False
+
+def draw_main_menu():
+    #draw screen
+    screen.blit(background_image, (0, 0))
+
+    #draw buttons 
+    pygame.draw.rect(screen, DARK_GRAY, start_rect)
+    start_text = button_font.render("Start", True, GRAY)
+    pygame.draw.rect(screen, DARK_GRAY, load_rect)
+    load_text = button_font.render("Load", True, GRAY)
+    pygame.draw.rect(screen, DARK_GRAY, settings_rect)
+    settings_text = button_font.render("Settings", True, GRAY)
+    pygame.draw.rect(screen, RED, quit_rect)
+    quit_text = button_font.render("Quit Game", True, GRAY)
+
+    #draw title
+    title_surface = title_font.render("CircuitWorks", True, STEEL)
+    title_rect = title_surface.get_rect(center = (screen_width //2, 150))
+    screen.blit(title_surface, title_rect)
+
+#draw screen
+screen.blit(background_image, (0, 0))
+
+#draw buttons 
+pygame.draw.rect(screen, DARK_GRAY, start_rect)
+start_text = button_font.render("Start", True, GRAY)
+pygame.draw.rect(screen, DARK_GRAY, load_rect)
+load_text = button_font.render("Load", True, GRAY)
+pygame.draw.rect(screen, DARK_GRAY, settings_rect)
+settings_text = button_font.render("Settings", True, GRAY)
+pygame.draw.rect(screen, RED, quit_rect)
+quit_text = button_font.render("Quit Game", True, GRAY)
+
+#draw title
+title_surface = title_font.render("CircuitWorks", True, STEEL)
+title_rect = title_surface.get_rect(center = (screen_width //2, 150))
+screen.blit(title_surface, title_rect)
+
+
+#mainloop
+while running:
+
+    #track mouse
+    mouse_pos = pygame.mouse.get_pos()
+
+    #listens for input
+    for event in pygame.event.get():
+
+        if event.type == pygame.QUIT:
+            running = False
+
+        #if click any button
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            if event.button == 1:
+
+                if start_rect.collidepoint(mouse_pos):
+                    world_generation_settings.start(screen)
+                    draw_main_menu()
+
+                if load_rect.collidepoint(mouse_pos):
+                    world_load_settings.start(screen)
+                    draw_main_menu()
+
+
+                if quit_rect.collidepoint(mouse_pos):
+                    running = False
+
+
+                if create_character_rect.collidepoint(mouse_pos):
+                    character_creator.start(screen, create_character_rect)
+                    draw_main_menu()
+
+
+
+    #game logic
+
+
+    #draw buttons
+    #start
+    #if hover over start
+    if start_rect.collidepoint(mouse_pos):
+        # Brighter when hovered
+        pygame.draw.rect(screen, BLUE, start_rect)
+        # Change text color to White
+        start_text = button_font.render("Start", True, WHITE)
+        start_hover = True
+    #otherwise normal color
+    elif start_hover:
+        pygame.draw.rect(screen, DARK_GRAY, start_rect)
+        start_text = button_font.render("Start", True, GRAY)
+        start_hover = False
+    screen.blit(start_text, start_text.get_rect(center=start_rect.center))
+
+    #load
+    if load_rect.collidepoint(mouse_pos):
+        pygame.draw.rect(screen, BLUE, load_rect)
+        load_text = button_font.render("Load", True, WHITE)
+        load_hover = True
+    elif load_hover:
+        pygame.draw.rect(screen, DARK_GRAY, load_rect)
+        load_text = button_font.render("Load", True, GRAY)
+        load_hover = False
+    screen.blit(load_text, load_text.get_rect(center=load_rect.center))
+
+    #settings
+    if settings_rect.collidepoint(mouse_pos):
+        pygame.draw.rect(screen, BLUE, settings_rect)
+        settings_text = button_font.render("Settings", True, WHITE)
+        settings_hover = True
+    elif settings_hover:
+        pygame.draw.rect(screen, DARK_GRAY, settings_rect)
+        settings_text = button_font.render("Settings", True, GRAY)
+        settings_hover = False
+    screen.blit(settings_text, settings_text.get_rect(center=settings_rect.center))
+
+    #Quit
+    #if hover over quit button
+    if quit_rect.collidepoint(mouse_pos):
+        # Brighter when hovered
+        pygame.draw.rect(screen, LIGHT_RED, quit_rect)
+        # Change text color to White
+        quit_text = button_font.render("Quit Game", True, WHITE)
+        quit_hover = True
+            
+        #otherwise normal color
+    elif quit_hover:
+        pygame.draw.rect(screen, RED, quit_rect)
+        quit_text = button_font.render("Quit Game", True, GRAY)
+        quit_hover = False
+            
+    screen.blit(quit_text, quit_text.get_rect(center=quit_rect.center))
+
+    #Create Character
+    #if hover over create character button
+    if create_character_rect.collidepoint(mouse_pos):
+        # Brighter when hovered
+        pygame.draw.rect(screen, BLUE, create_character_rect)
+        create_character_text = character_button_font.render("Create Character", True, WHITE)
+    #otherwise normal color
+    else:
+        pygame.draw.rect(screen, DARK_GRAY, create_character_rect)
+        create_character_text = character_button_font.render("Create Character", True, GRAY)
+    screen.blit(create_character_text, create_character_text.get_rect(center=create_character_rect.center))
+
+
+
+
+    pygame.display.flip()
