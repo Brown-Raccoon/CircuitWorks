@@ -1,5 +1,7 @@
 from inventory import Inventory
 from world_generation import generate_world
+import save_handler
+import character
 
 # World generation tests
 def test_world_generation_is_reproducible():
@@ -47,4 +49,52 @@ def test_inventory_data_can_be_restored():
     restored_inventory = Inventory()
     assert restored_inventory.load_dict(saved_data) is True
     assert restored_inventory.get_quantity("copper_wire") == 5
+
+
+def test_stop_movement_clears_existing_acceleration():
+    character.acceleration_x = 0.5
+    character.acceleration_y = -0.25
+
+    character.stop_movement()
+
+    assert character.acceleration_x == 0
+    assert character.acceleration_y == 0
+
+
+def test_machine_coding_workspaces_round_trip_independently(tmp_path):
+    machines = {
+        (1, 2): {
+            "machine_id": "miner",
+            "orientation": 0,
+            "orientation_name": "east",
+            "coding_workspace": "mine iron",
+        },
+        (3, 4): {
+            "machine_id": "assembler",
+            "orientation": 1,
+            "orientation_name": "south",
+            "coding_workspace": "assemble wire",
+        },
+    }
+
+    save_handler.save_entitys(tmp_path / "world", machines)
+
+    loaded_machines = save_handler.load_entity(tmp_path / "world")
+
+    assert loaded_machines[(1, 2)]["coding_workspace"] == "mine iron"
+    assert loaded_machines[(3, 4)]["coding_workspace"] == "assemble wire"
+
+
+def test_machine_without_saved_coding_workspace_remains_loadable(tmp_path):
+    save_path = tmp_path / "world.entities"
+    save_path.write_text(
+        '[{"x": 1, "y": 2, "machine_id": "miner", "orientation": 0, '
+        '"orientation_name": "east"}]',
+        encoding="utf-8",
+    )
+
+    loaded_machines = save_handler.load_entity(tmp_path / "world")
+
+    assert loaded_machines[(1, 2)]["machine_id"] == "miner"
+    assert "coding_workspace" not in loaded_machines[(1, 2)]
   
