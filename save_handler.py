@@ -92,6 +92,10 @@ def load_entity(path):
             # Identifier for the entity type
             "orientation_name": entity["orientation_name"],
         }
+        if "coding_workspace" in entity:
+            entities[(entity["x"], entity["y"])]["coding_workspace"] = entity[
+                "coding_workspace"
+            ]
     
     #return entity data
     return entities

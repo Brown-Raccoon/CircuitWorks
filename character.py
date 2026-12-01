@@ -193,6 +193,12 @@ def accelerate(ddx, ddy, world_radius, friction=0.1, sprinting=False):
     move(acceleration_x, acceleration_y, world_radius)
 
 
+def stop_movement():
+    global acceleration_x, acceleration_y
+    acceleration_x = 0
+    acceleration_y = 0
+
+
 #will draw the character at screen pos
 #color/sprite_id let other files (the creator's preview box) show a selection before it's confirmed;
 #leave them unset to use whatever is actually saved

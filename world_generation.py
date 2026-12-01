@@ -319,6 +319,9 @@ def handle_acceleration():
 
 def start(screen, world_seed, world_name, load):
 
+    #get screen size
+    screen_width, screen_height = screen.get_size()
+
     #place character at center of world
     character.spawn_at_center()
 
@@ -345,13 +348,33 @@ def start(screen, world_seed, world_name, load):
     #Track if the writing UI is open
     writing_ui = False
 
-    #Define dimensions of placement
-    placement_ui_dimensions = pygame.Rect(300, 130, 1500, 900)
-    placement_ui_items_dimensions = pygame.Rect(120, 130, 300, 900)
+    #Define dimensions of placement relative to the current screen size
+    placement_ui_dimensions = pygame.Rect(
+        round(screen_width * 300 / 1920),
+        round(screen_height * 130 / 1080),
+        round(screen_width * 1500 / 1920),
+        round(screen_height * 900 / 1080),
+    )
+    placement_ui_items_dimensions = pygame.Rect(
+        round(screen_width * 120 / 1920),
+        round(screen_height * 130 / 1080),
+        round(screen_width * 300 / 1920),
+        round(screen_height * 900 / 1080),
+    )
 
-    #Define dimensions of writing UI
-    writing_ui_dimensions = pygame.Rect(120, 130, 1680, 900)
-    writing_ui_text_dimensions = pygame.Rect(140, 180, 1640, 800)
+    #Define dimensions of writing UI relative to the current screen size
+    writing_ui_dimensions = pygame.Rect(
+        round(screen_width * 120 / 1920),
+        round(screen_height * 130 / 1080),
+        round(screen_width * 1680 / 1920),
+        round(screen_height * 900 / 1080),
+    )
+    writing_ui_text_dimensions = pygame.Rect(
+        round(screen_width * 140 / 1920),
+        round(screen_height * 180 / 1080),
+        round(screen_width * 1640 / 1920),
+        round(screen_height * 800 / 1080),
+    )
 
     #Define colors for placement, writing UI
     PLACE_COLOR = (237, 255, 217)
@@ -364,6 +387,8 @@ def start(screen, world_seed, world_name, load):
 
     #Holds the users text
     program_text = ""
+    selected_coding_machine_position = None
+    active_coding_machine_position = None
 
     #Defines current level if the user has clicked the writing_ui_text_dimensions
     active_text_input = False
@@ -393,6 +418,10 @@ def start(screen, world_seed, world_name, load):
 
     save_path, world, resource_nodes_data, world_seed, character_data, placed_machines = io_result
 
+    for placed_data in placed_machines.values():
+        if machine_placement.get_belt_type(placed_data.get("machine_id")) is None:
+            placed_data.setdefault("coding_workspace", "")
+
     if load:
         try:
             with (Path(save_path) / "wires.json").open("r", encoding="utf-8") as file:
@@ -407,9 +436,6 @@ def start(screen, world_seed, world_name, load):
     character.grid_x, character.grid_y = character_data["Pos"]
     if load and "inventory" in character_data:
         player_inventory.load_dict(character_data["inventory"])
-
-    #get screen size
-    screen_width, screen_height = screen.get_size()
 
     #temporary placement instruction font
     placement_font = pygame.font.SysFont("arial", 18)
@@ -459,8 +485,38 @@ def start(screen, world_seed, world_name, load):
             placement_ui = not placement_ui
 
         def toggle_writing_ui():
-            nonlocal writing_ui
-            writing_ui = not writing_ui
+            nonlocal writing_ui, active_text_input
+            if writing_ui:
+                writing_ui = False
+                active_text_input = False
+            elif selected_coding_machine_position in placed_machines:
+                open_coding_menu(selected_coding_machine_position)
+
+        def open_coding_menu(position):
+            nonlocal writing_ui, active_text_input, program_text
+            nonlocal selected_coding_machine_position
+            nonlocal active_coding_machine_position
+            placed_data = placed_machines.get(position)
+            if (
+                placed_data is None
+                or machine_placement.get_belt_type(placed_data.get("machine_id"))
+                is not None
+            ):
+                return
+
+            selected_coding_machine_position = position
+            active_coding_machine_position = position
+            program_text = placed_data.setdefault("coding_workspace", "")
+            writing_ui = True
+            active_text_input = False
+
+        def close_active_menu():
+            if writing_ui:
+                toggle_writing_ui()
+            elif placement_ui:
+                toggle_placement_ui()
+            elif inventory_open:
+                toggle_inventory()
         
         def cancel_placement():
             nonlocal belt_dragging, belt_drag_tiles, belt_drag_anchor
@@ -524,6 +580,17 @@ def start(screen, world_seed, world_name, load):
 
         
         def handle_keydown(key):
+            if inventory_open or placement_ui or writing_ui:
+                if key == pygame.K_ESCAPE:
+                    close_active_menu()
+                elif inventory_open and key == pygame.K_i:
+                    toggle_inventory()
+                elif placement_ui and key == pygame.K_1:
+                    toggle_placement_ui()
+                elif writing_ui and key == pygame.K_2:
+                    toggle_writing_ui()
+                return
+
             if key == pygame.K_r and placement_state.active:
                 rotate_placement()
             elif key == pygame.K_i and not placement_state.active:
@@ -620,6 +687,10 @@ def start(screen, world_seed, world_name, load):
             )
             print(message)
             if success:
+                if machine_placement.get_belt_type(
+                    placed_data.get("machine_id")
+                ) is None:
+                    placed_data["coding_workspace"] = ""
                 placed_machines[(gx, gy)] = placed_data
                 player_inventory.remove_item(selected_machine, 1)
                 if not player_inventory.has_item(selected_machine, 1):
@@ -702,6 +773,12 @@ def start(screen, world_seed, world_name, load):
                     begin_belt_drag(position)
                 elif button == 1:
                     place_machine(position)
+            elif button == 1:
+                gx, gy = machine_placement.screen_to_world(
+                    *position, camera_x, camera_y,
+                    screen_width, screen_height, PIXEL_SIZE
+                )
+                open_coding_menu((gx, gy))
             elif button == 3:
                 gx, gy = machine_placement.screen_to_world(
                     *position, camera_x, camera_y,
@@ -766,25 +843,45 @@ def start(screen, world_seed, world_name, load):
                     program_text += "\n"
                 elif hasattr(key, "unicode") and key.unicode:
                     program_text += event.unicode
-                
-        keys_pressed = pygame.key.get_pressed()
-        if not inventory_open and not placement_state.active:
-            handle_key(keys_pressed)
+                placed_machines[active_coding_machine_position][
+                    "coding_workspace"
+                ] = program_text
 
-        if event is None:
-            return
-        if event.type == pygame.QUIT:
-            quit_game()
-        elif event.type == pygame.KEYDOWN:
-            handle_keydown(event.key)
-            handle_writes(event)
-        elif event.type == pygame.MOUSEBUTTONDOWN:
-            handle_mouse_button_down(event.button, event.pos)
-            handle_writing(event.pos)
-        elif event.type == pygame.MOUSEMOTION and belt_dragging:
-            track_belt_drag(event.pos)
-        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and belt_dragging:
-            commit_belt_drag(event.pos)
+        if event is not None:
+            if event.type == pygame.QUIT:
+                quit_game()
+            elif event.type == pygame.KEYDOWN:
+                handle_keydown(event.key)
+                handle_writes(event)
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                if inventory_open:
+                    if event.button == 1:
+                        select_inventory_machine(event.pos)
+                elif writing_ui:
+                    handle_writing(event.pos)
+                elif not placement_ui:
+                    handle_mouse_button_down(event.button, event.pos)
+            elif (
+                event.type == pygame.MOUSEMOTION
+                and belt_dragging
+                and not (inventory_open or placement_ui or writing_ui)
+            ):
+                track_belt_drag(event.pos)
+            elif (
+                event.type == pygame.MOUSEBUTTONUP
+                and event.button == 1
+                and belt_dragging
+                and not (inventory_open or placement_ui or writing_ui)
+            ):
+                commit_belt_drag(event.pos)
+
+        if (
+            not inventory_open
+            and not placement_ui
+            and not writing_ui
+            and not placement_state.active
+        ):
+            handle_key(pygame.key.get_pressed())
 
     ### logice thread worker function, runs at LOGIC_TPS and updates the game state
     def logic_worker():
@@ -800,8 +897,16 @@ def start(screen, world_seed, world_name, load):
 
                 process_event(event)
 
-                ## handle acceleration even if no keydown event is received
-                handle_acceleration()
+                ## stop residual movement while a menu or placement mode is active
+                if (
+                    inventory_open
+                    or placement_ui
+                    or writing_ui
+                    or placement_state.active
+                ):
+                    character.stop_movement()
+                else:
+                    handle_acceleration()
                 power_result = power_generation.calculate_power_network(
                     placed_machines, wire_tool.wires
                 )
@@ -1070,8 +1175,20 @@ def start(screen, world_seed, world_name, load):
             if writing_ui:
                 pygame.draw.rect(screen, WRITING_UI_COLOR, writing_ui_dimensions, border_radius = 10)
                 pygame.draw.rect(screen, WRITING_UI_COLOR, writing_ui_text_dimensions, border_radius = 10)
+                coding_machine = render_placed_machines.get(
+                    active_coding_machine_position, {}
+                )
+                coding_title = base_font.render(
+                    f"Coding workspace: {coding_machine.get('machine_id', 'machine')}",
+                    True,
+                    WRITING_UI_TEXT_COLOR,
+                )
+                screen.blit(
+                    coding_title,
+                    (writing_ui_dimensions.x + 15, writing_ui_dimensions.y + 10),
+                )
             
-            if active_text_input and writing_ui:
+            if writing_ui:
                 lines = program_text.split("\n")
                 lines_height = base_font.get_linesize()
 
