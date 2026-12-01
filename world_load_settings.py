@@ -2,7 +2,6 @@
 import world_generation
 import save_handler
 import pygame
-from sympy import false
 
 #set Pixel size
 PIXEL_SIZE = 32
