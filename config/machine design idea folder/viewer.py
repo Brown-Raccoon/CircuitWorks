@@ -3,10 +3,15 @@
 # Node is drawn by resource system, miner draws over it with open center
 import pygame
 import json
+import sys
 from pathlib import Path
 import random
 
-JSON_PATH = Path(__file__).with_name("Machines.json")
+if getattr(sys, "frozen", False):
+    LAUNCH_DIRECTORY = Path(sys.executable).resolve().parent
+else:
+    LAUNCH_DIRECTORY = Path.cwd()
+JSON_PATH = LAUNCH_DIRECTORY / "config" / "machine design idea folder" / "Machines.json"
 
 def load():
     with JSON_PATH.open("r", encoding="utf-8") as f:

@@ -15,6 +15,7 @@ import resource_nodes
 import power_generation
 import save_handler
 from inventory import Inventory
+from config_paths import config_file
 
 PIXEL_SIZE = 32
 WORLD_RADIUS = 1000
@@ -24,9 +25,8 @@ RENDER_FPS = 60
 ENABLE_DEBUG_INVENTORY = True  # Set False for non-development builds.
 Acceleration = 2.5 / LOGIC_TPS  # tiles per logic frame
 
-BASE_PATH = Path(__file__).resolve().parent
-TILE_FILE = BASE_PATH / "tile_type_assignment.json"
-BIOME_FILE = BASE_PATH / "biome_generation.json"
+TILE_FILE = config_file("tile_type_assignment.json")
+BIOME_FILE = config_file("biome_generation.json")
 
 ### load tile and biome definitions
 def load_tile_types():

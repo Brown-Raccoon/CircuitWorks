@@ -2,6 +2,7 @@
 #pygame
 import pygame
 from sympy import false
+from config_paths import asset_file
 #world generation
 import world_generation_settings
 #character creator
@@ -56,7 +57,7 @@ load_rect = pygame.Rect(btn_x, load_y, btn_w, btn_h)
 settings_rect = pygame.Rect(btn_x, settings_y, btn_w, btn_h)
 quit_rect = pygame.Rect(btn_x, quit_y, btn_w, btn_h)
 
-background_image = pygame.image.load("G-Sugar_Beet.jpg").convert()
+background_image = pygame.image.load(str(asset_file("G-Sugar_Beet.jpg"))).convert()
 background_image = pygame.transform.scale(background_image, (screen_width, screen_height))
 #size the character button to fit its label with some padding
 cc_text_w, cc_text_h = character_button_font.size("Create Character")
