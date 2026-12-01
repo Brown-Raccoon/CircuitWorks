@@ -21,6 +21,7 @@ WORLD_RADIUS = 1000
 WORLD_SIZE = (WORLD_RADIUS * 2 + 1) ** 2  # Number of tiles, not side length
 LOGIC_TPS = 500
 RENDER_FPS = 60
+ENABLE_DEBUG_INVENTORY = True  # Set False for non-development builds.
 Acceleration = 2.5 / LOGIC_TPS  # tiles per logic frame
 
 BASE_PATH = Path(__file__).resolve().parent
@@ -172,26 +173,20 @@ def generate_world(world_seed, radius=WORLD_RADIUS):
     world = generate_terrain_tiles(world_seed, biome_map)
     return world, world_seed
 
-### temporary inventory for new characters
+### new worlds begin with an empty inventory for progression
 def create_player_inventory():
-    """Provide temporary starter items until character inventory is loaded."""
-    inventory = Inventory()
-    for item, amount in (
-        ("copper_wire", 10), ("resistor", 5), ("circuit_board", 3),
-        ("miner", 3), ("assembler", 1), ("conveyor", 30),
-        ("power_pole", 5), ("wind_turbine", 5), ("power_cable", 20)
-    ):
-        inventory.add_item(item, amount)
-    return inventory
+    """Create an empty inventory; existing saves restore their own items."""
+    return Inventory()
 
 ### save/load helpers
 def save_game(save_path, world, nodes, inventory, machines, world_seed,
               power_wires=None,
-              progress_callback=None):
+              progress_callback=None, hotbar_slots=None):
     """Persist a snapshot through the save handler's complete-save API."""
     character_data = {
         "Pos": [character.grid_x, character.grid_y],
         "inventory": inventory.to_dict(),
+        "hotbar": inventory_ui.normalize_hotbar_slots(hotbar_slots),
         "last_saved": time.time(),
     }
     save_handler.save_data(
@@ -342,6 +337,13 @@ def start(screen, world_seed, world_name, load):
     #tracks if inventory is open
     inventory_open = False
 
+    # Developer-only inventory editor; the menu never bypasses Inventory methods.
+    debug_open = False
+    debug_state = inventory_ui.new_debug_state()
+    hotbar_slots = [None] * inventory_ui.HOTBAR_SLOTS
+    hotbar_selected = 0
+    hotbar_target = None  # Set by clicking a slot while inventory is open.
+
     #Track if the placement UI is open
     placement_ui = False
 
@@ -436,6 +438,13 @@ def start(screen, world_seed, world_name, load):
     character.grid_x, character.grid_y = character_data["Pos"]
     if load and "inventory" in character_data:
         player_inventory.load_dict(character_data["inventory"])
+    if load:
+        hotbar_slots = inventory_ui.normalize_hotbar_slots(
+            character_data.get("hotbar")
+        )
+
+    #get screen size
+    screen_width, screen_height = screen.get_size()
 
     #temporary placement instruction font
     placement_font = pygame.font.SysFont("arial", 18)
@@ -461,6 +470,7 @@ def start(screen, world_seed, world_name, load):
         nonlocal belt_drag_tiles, belt_drag_anchor
 
         nonlocal placement_ui, writing_ui, active_text_input
+        nonlocal debug_open, hotbar_selected, hotbar_target
 
         def quit_game():
             nonlocal running, save_requested
@@ -479,6 +489,21 @@ def start(screen, world_seed, world_name, load):
             if wire_tool.active:
                 wire_tool.cancel()
             inventory_open = not inventory_open
+
+        def toggle_debug_menu():
+            nonlocal debug_open, inventory_open, placement_ui, writing_ui
+            nonlocal active_text_input
+            debug_open = not debug_open
+            if debug_open:
+                # The developer menu is modal: turn off gameplay UI and tools.
+                inventory_open = False
+                placement_ui = False
+                writing_ui = False
+                active_text_input = False
+                if placement_state.active:
+                    cancel_placement()
+                if wire_tool.active:
+                    wire_tool.cancel()
 
         def toggle_placement_ui():
             nonlocal placement_ui
@@ -527,8 +552,10 @@ def start(screen, world_seed, world_name, load):
             print("Machine placement cancelled.")
 
         def escape_action():
-            nonlocal running, save_requested, inventory_open
-            if wire_tool.active:
+            nonlocal running, save_requested, inventory_open, debug_open
+            if debug_open:
+                debug_open = False
+            elif wire_tool.active:
                 if wire_tool.selected_pos is not None:
                     wire_tool.selected_pos = None
                     print("Wire start cancelled.")
@@ -579,67 +606,99 @@ def start(screen, world_seed, world_name, load):
                 move_player(pygame.K_d)
 
         
-        def handle_keydown(key):
-            if inventory_open or placement_ui or writing_ui:
-                if key == pygame.K_ESCAPE:
-                    close_active_menu()
-                elif inventory_open and key == pygame.K_i:
-                    toggle_inventory()
-                elif placement_ui and key == pygame.K_1:
-                    toggle_placement_ui()
-                elif writing_ui and key == pygame.K_2:
-                    toggle_writing_ui()
+        def activate_item(item_key):
+            """Use the existing placement/wiring tools from inventory or hotbar."""
+            nonlocal inventory_open
+            if item_key is None or not player_inventory.has_item(item_key, 1):
+                if item_key is not None:
+                    print(f"No {item_key} available in inventory.")
+                return
+            if item_key == "power_cable":
+                if placement_state.active:
+                    cancel_placement()
+                if wire_tool.start(player_inventory):
+                    inventory_open = False
+                    print("Wire mode: click two machines to connect; ESC cancels.")
                 return
 
+            # The currently active wiring tool must not overlap machine placement.
+            if wire_tool.active:
+                wire_tool.cancel()
+            if placement_state.start(item_key):
+                inventory_open = False
+                if item_key == "conveyor":
+                    print("Conveyor mode: left-drag to place; ESC cancels.")
+                else:
+                    print(f"{item_key} placement mode started; R rotates, ESC cancels.")
+            else:
+                print(f"{item_key} is pinned but has no placement action yet.")
+
+        def select_hotbar(index):
+            nonlocal hotbar_selected, hotbar_target
+            hotbar_selected = index
+            if inventory_open:
+                # Clicking a slot in the open inventory picks the pin destination.
+                hotbar_target = index
+            else:
+                hotbar_target = None
+                item_key = hotbar_slots[index]
+                if item_key is None or not player_inventory.has_item(item_key, 1):
+                    if placement_state.active:
+                        cancel_placement()
+                    if wire_tool.active:
+                        wire_tool.cancel()
+                    if item_key is not None:
+                        print(f"No {item_key} available in inventory.")
+                else:
+                    activate_item(item_key)
+
+        def handle_keydown(key):
+            if key == pygame.K_F3 and ENABLE_DEBUG_INVENTORY:
+                toggle_debug_menu()
+                return
+            if debug_open:
+                if key == pygame.K_ESCAPE:
+                    escape_action()
+                return
             if key == pygame.K_r and placement_state.active:
                 rotate_placement()
             elif key == pygame.K_i and not placement_state.active:
                 toggle_inventory()
-            elif key == pygame.K_1:
+            elif key == pygame.K_F1:
                 toggle_placement_ui()
-            elif key == pygame.K_2:
+            elif key == pygame.K_F2:
                 toggle_writing_ui()
+            elif (pygame.K_1 <= key <= pygame.K_8
+                  and not (writing_ui and active_text_input)):
+                select_hotbar(key - pygame.K_1)
             elif key == pygame.K_ESCAPE:
                 escape_action()
 
         def select_inventory_machine(position):
-            nonlocal inventory_open
+            nonlocal inventory_open, hotbar_selected, hotbar_target
+            # Pin works for both machines and crafting components.
+            pinned_id = inventory_ui.handle_pin_click(
+                (screen_width, screen_height), position, player_inventory)
+            if pinned_id is not None:
+                if pinned_id in hotbar_slots:
+                    hotbar_slots[hotbar_slots.index(pinned_id)] = None
+                    print(f"Unpinned {pinned_id}.")
+                else:
+                    if hotbar_target is not None:
+                        index = hotbar_target
+                    else:
+                        index = next((i for i, item in enumerate(hotbar_slots)
+                                      if item is None), hotbar_selected)
+                    hotbar_slots[index] = pinned_id
+                    hotbar_selected = index
+                    print(f"Pinned {pinned_id} to hotbar slot {index + 1}.")
+                hotbar_target = None
+                return
+
             selected_machine = inventory_ui.handle_click(
-                (screen_width, screen_height),
-                position,
-                player_inventory
-            )
-            if selected_machine is None:
-                return
-            if selected_machine == "power_cable":
-                if wire_tool.start(player_inventory):
-                    inventory_open = False
-                    print(
-                        "Wire mode: left-click two machines to connect; "
-                        "right-click/ESC cancels."
-                    )
-                else:
-                    print("No power_cable in inventory.")
-                return
-            if not player_inventory.has_item(selected_machine, 1):
-                print(f"No {selected_machine} available in inventory.")
-            elif placement_state.start(selected_machine):
-                inventory_open = False
-                if selected_machine == "conveyor":
-                    print(
-                        "Conveyor mode: left-drag to build, "
-                        "R rotates a single piece, ESC/right click cancels."
-                    )
-                else:
-                    print(
-                        f"{selected_machine} placement mode started. "
-                        "R rotates, left click places, ESC/right click cancels."
-                    )
-            else:
-                print(
-                    f"Machine '{selected_machine}' does not "
-                    "have a placement definition yet."
-                )
+                (screen_width, screen_height), position, player_inventory)
+            if selected_machine is not None:
+                activate_item(selected_machine)
 
         def begin_belt_drag(position):
             nonlocal belt_dragging, belt_drag_tiles, belt_drag_anchor
@@ -744,6 +803,27 @@ def start(screen, world_seed, world_name, load):
             belt_drag_anchor = None
 
         def handle_mouse_button_down(button, position):
+            nonlocal debug_open
+            if debug_open:
+                if button == 1:
+                    if inventory_ui.handle_debug_click(
+                        (screen_width, screen_height), position,
+                        player_inventory, debug_state
+                    ) == "close":
+                        debug_open = False
+                return
+            if button in (1, 3):
+                slot_index = inventory_ui.hotbar_slot_at(
+                    (screen_width, screen_height), position)
+                if slot_index is not None:
+                    if inventory_open and button == 3:
+                        removed_item = hotbar_slots[slot_index]
+                        hotbar_slots[slot_index] = None
+                        if removed_item is not None:
+                            print(f"Unpinned {removed_item} from slot {slot_index + 1}.")
+                    elif button == 1:
+                        select_hotbar(slot_index)
+                    return
             if inventory_open and not placement_state.active:
                 if button == 1:
                     select_inventory_machine(position)
@@ -843,37 +923,37 @@ def start(screen, world_seed, world_name, load):
                     program_text += "\n"
                 elif hasattr(key, "unicode") and key.unicode:
                     program_text += event.unicode
-                placed_machines[active_coding_machine_position][
-                    "coding_workspace"
-                ] = program_text
+                
+        keys_pressed = pygame.key.get_pressed()
+        if not inventory_open and not debug_open and not placement_state.active:
+            handle_key(keys_pressed)
 
-        if event is not None:
-            if event.type == pygame.QUIT:
-                quit_game()
-            elif event.type == pygame.KEYDOWN:
-                handle_keydown(event.key)
+        if event is None:
+            return
+        if event.type == pygame.QUIT:
+            quit_game()
+        elif event.type == pygame.KEYDOWN:
+            was_debug_open = debug_open
+            handle_keydown(event.key)
+            if not was_debug_open and not debug_open:
                 handle_writes(event)
-            elif event.type == pygame.MOUSEBUTTONDOWN:
-                if inventory_open:
-                    if event.button == 1:
-                        select_inventory_machine(event.pos)
-                elif writing_ui:
-                    handle_writing(event.pos)
-                elif not placement_ui:
-                    handle_mouse_button_down(event.button, event.pos)
-            elif (
-                event.type == pygame.MOUSEMOTION
-                and belt_dragging
-                and not (inventory_open or placement_ui or writing_ui)
-            ):
-                track_belt_drag(event.pos)
-            elif (
-                event.type == pygame.MOUSEBUTTONUP
-                and event.button == 1
-                and belt_dragging
-                and not (inventory_open or placement_ui or writing_ui)
-            ):
-                commit_belt_drag(event.pos)
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            handle_mouse_button_down(event.button, event.pos)
+            handle_writing(event.pos)
+        elif event.type == pygame.MOUSEWHEEL:
+            if debug_open:
+                inventory_ui.scroll_debug_list(
+                    (screen_width, screen_height), debug_state, event.y
+                )
+            elif inventory_open:
+                inventory_ui.scroll_inventory(
+                    (screen_width, screen_height), player_inventory,
+                    event.y, pygame.mouse.get_pos()
+                )
+        elif event.type == pygame.MOUSEMOTION and belt_dragging:
+            track_belt_drag(event.pos)
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and belt_dragging:
+            commit_belt_drag(event.pos)
 
         if (
             not inventory_open
@@ -952,6 +1032,11 @@ def start(screen, world_seed, world_name, load):
                 render_inventory = Inventory()
                 render_inventory.load_dict(player_inventory.to_dict())
                 render_inventory_open = inventory_open
+                render_debug_open = debug_open
+                render_debug_state = debug_state.copy()
+                render_hotbar_slots = list(hotbar_slots)
+                render_hotbar_selected = hotbar_selected
+                render_hotbar_target = hotbar_target
                 render_placement_active = placement_state.active
                 render_selected_machine_id = placement_state.selected_machine_id
                 render_orientation = placement_state.orientation
@@ -1165,7 +1250,7 @@ def start(screen, world_seed, world_name, load):
 
             #draw inventory if open
             if render_inventory_open:
-                inventory_ui.draw(screen, render_inventory)
+                inventory_ui.draw(screen, render_inventory, render_hotbar_slots)
 
             if placement_ui:
                 pygame.draw.rect(screen, PLACE_COLOR, placement_ui_dimensions, border_radius = 10)
@@ -1199,6 +1284,18 @@ def start(screen, world_seed, world_name, load):
                     text_surface = base_font.render(line, True, WRITING_UI_TEXT_COLOR)
                     screen.blit(text_surface, (start_x, start_y + (i * lines_height)))                
             
+
+            # The hotbar stays visible during gameplay and inventory pinning.
+            inventory_ui.draw_hotbar(
+                screen, render_inventory, render_hotbar_slots,
+                render_hotbar_selected,
+                render_hotbar_target if render_inventory_open else None,
+            )
+
+            # The debug inventory editor is drawn last, above other UI.
+            if render_debug_open:
+                inventory_ui.draw_debug(screen, render_inventory, render_debug_state)
+
             #display world
             pygame.display.flip()
 
@@ -1226,6 +1323,7 @@ def start(screen, world_seed, world_name, load):
                 world_seed,
                 power_wires=wire_tool.wires,
                 progress_callback=report,
+                hotbar_slots=hotbar_slots,
             ),
         )
 
