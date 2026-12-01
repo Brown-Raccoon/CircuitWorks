@@ -1,10 +1,10 @@
 # imports
 import json
-from pathlib import Path
+from config_paths import config_file
 
 
 # path to the item definition file
-ITEM_FILE = Path(__file__).with_name("item_definitions.json")
+ITEM_FILE = config_file("item_definitions.json")
 
 
 # load all valid item definitions from JSON

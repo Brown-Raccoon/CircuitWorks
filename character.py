@@ -2,8 +2,8 @@
 import pygame
 import math
 from functools import lru_cache
-from pathlib import Path
 from functools import lru_cache
+from config_paths import asset_file
 
 #varibles and constants
 SPEED_LIMIT = 2.5 / 500  # max speed in tiles per logic frame
@@ -33,8 +33,7 @@ SPRITE_SETS = {
     7: ("character7", "blue-robot-man-right"),
 }
 
-#the "assets" folder must sit next to this file (same folder as character.py)
-ASSETS_PATH = Path(__file__).with_name("assets")
+ASSETS_PATH = asset_file()
 
 #currently selected sprite set
 #none means "draw plain colored smiley instead"

@@ -1,7 +1,10 @@
+from pathlib import Path
+
 from inventory import Inventory
 from world_generation import generate_world
 import save_handler
 import character
+from config_paths import asset_file, config_file
 
 # World generation tests
 def test_world_generation_is_reproducible():
@@ -10,6 +13,28 @@ def test_world_generation_is_reproducible():
 
     assert world_a == world_b
     assert seed_a == seed_b
+
+
+def test_config_file_resolves_from_launch_directory(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+
+    assert config_file("tile_type_assignment.json") == (
+        tmp_path / "config" / "tile_type_assignment.json"
+    )
+
+
+def test_asset_file_resolves_from_launch_directory(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+
+    assert asset_file("character1", "sprite.png") == (
+        tmp_path / "assets" / "character1" / "sprite.png"
+    )
+
+
+def test_saves_are_rooted_in_user_documents():
+    assert save_handler.SAVE_PATH == (
+        Path.home() / "Documents" / "game" / "CircuitWorks" / "saves"
+    )
 
 # Inventory tests
 def test_add_item_increases_quantity():

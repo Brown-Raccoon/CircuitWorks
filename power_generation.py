@@ -1,12 +1,12 @@
 import json
 import math
-from pathlib import Path
 from collections import deque
+from config_paths import config_file
 
 # Files that hold machine power numbers
-POWER_FILE = Path(__file__).with_name("MachinePower.json")
+POWER_FILE = config_file("MachinePower.json")
 # Machines.json can also hold a power block per machine
-MACHINES_FILE = Path(__file__).parent / "machine design idea folder" / "Machines.json"
+MACHINES_FILE = config_file("machine design idea folder", "Machines.json")
 
 # Tuning for the whole power system
 TURBINE_VOLTAGE = 120.0

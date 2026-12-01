@@ -12,7 +12,7 @@ from pathlib import Path
 TILE_LENGTH = 2
 NODELAYER = 2
 VERSION = "0.4.3"
-SAVE_PATH = Path(__file__).with_name("saves")
+SAVE_PATH = Path.home() / "Documents" / "game" / "CircuitWorks" / "saves"
 
 
 #### Save Handler

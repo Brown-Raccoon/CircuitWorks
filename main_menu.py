@@ -1,4 +1,5 @@
 import pygame
+from config_paths import asset_file
 #world generation
 import world_generation_settings
 #character creator
@@ -25,24 +26,25 @@ pygame.init()
 #set screen to full screen and get size
 screen = pygame.display.set_mode((0,0),pygame.NOFRAME)
 screen_width, screen_height = screen.get_size()
+ui_scale = min(screen_width / 1920, screen_height / 1080)
 
 #set up display screen
 #fontsizes
-title_font = pygame.font.SysFont("arial", 192, bold=True)
-button_font = pygame.font.SysFont("arial", 64)
-character_button_font = pygame.font.SysFont("arial", 36)
+title_font = pygame.font.SysFont("arial", max(1, round(192 * ui_scale)), bold=True)
+button_font = pygame.font.SysFont("arial", max(1, round(64 * ui_scale)))
+character_button_font = pygame.font.SysFont("arial", max(1, round(36 * ui_scale)))
 
 
 #create Buttons
-button_width, button_height = 280,80
+button_width, button_height = round(280 * ui_scale), round(80 * ui_scale)
 #center buttons to the right side of the screen
-button_x = (screen_width - button_width) - 100
+button_x = (screen_width - button_width) - round(100 * ui_scale)
 
 #vertical spaceing of buttons
-start_y = 440
-load_y = 630
-settings_y = 740
-quit_y = 850
+start_y = round(440 * ui_scale)
+load_y = round(630 * ui_scale)
+settings_y = round(740 * ui_scale)
+quit_y = round(850 * ui_scale)
 
 #create button interactions
 start_rect = pygame.Rect(button_x, start_y, button_width, button_height)
@@ -50,13 +52,14 @@ load_rect = pygame.Rect(button_x, load_y, button_width, button_height)
 settings_rect = pygame.Rect(button_x, settings_y, button_width, button_height)
 quit_rect = pygame.Rect(button_x, quit_y, button_width, button_height)
 
-background_image = pygame.image.load("G-Sugar_Beet.jpg").convert()
+background_image = pygame.image.load(str(asset_file("G-Sugar_Beet.jpg"))).convert()
 background_image = pygame.transform.scale(background_image, (screen_width, screen_height))
 #size the character button to fit its label with some padding
 character_text_w, character_text_h = character_button_font.size("Create Character")
-character_w, character_h = max(280, character_text_w + 40), max(60, character_text_h + 20)
+character_w = max(round(280 * ui_scale), character_text_w + round(40 * ui_scale))
+character_h = max(round(60 * ui_scale), character_text_h + round(20 * ui_scale))
 character_x = (screen_width - character_w)//2
-character_y = quit_y + 80
+character_y = quit_y + round(80 * ui_scale)
 create_character_rect = pygame.Rect(character_x, character_y, character_w, character_h)
 
 #track hover state of buttons
@@ -81,7 +84,7 @@ def draw_main_menu():
 
     #draw title
     title_surface = title_font.render("CircuitWorks", True, STEEL)
-    title_rect = title_surface.get_rect(center = (screen_width //2, 150))
+    title_rect = title_surface.get_rect(center = (screen_width //2, round(150 * ui_scale)))
     screen.blit(title_surface, title_rect)
 
 #draw screen
@@ -99,7 +102,7 @@ quit_text = button_font.render("Quit Game", True, GRAY)
 
 #draw title
 title_surface = title_font.render("CircuitWorks", True, STEEL)
-title_rect = title_surface.get_rect(center = (screen_width //2, 150))
+title_rect = title_surface.get_rect(center = (screen_width //2, round(150 * ui_scale)))
 screen.blit(title_surface, title_rect)
 
 

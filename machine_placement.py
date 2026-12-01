@@ -1,14 +1,14 @@
 import json
-from pathlib import Path
 
 import pygame
+from config_paths import config_file
 
 
 # MACHINE DEFINITIONS
-MACHINE_FILE = Path(__file__).parent / "machine design idea folder" / "Machines.json"
+MACHINE_FILE = config_file("machine design idea folder", "Machines.json")
 
-# Conveyor definitions live next to this Python file.
-BELT_FILE = Path(__file__).with_name("Belts.json")
+# Conveyor definitions live in the external config directory.
+BELT_FILE = config_file("Belts.json")
 
 
 def load_all_machines():

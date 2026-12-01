@@ -2,12 +2,12 @@
 import pygame
 import json
 import random
-from pathlib import Path
+from config_paths import config_file
 
 
 
 # Find the resource JSON file for resource info
-resource_file = Path(__file__).with_name("resource_nodes.json")
+resource_file = config_file("resource_nodes.json")
 
 
 # LOAD RESOURCE INFORMATION

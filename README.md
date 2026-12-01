@@ -120,6 +120,10 @@ Some important components include:
 
 The project structure may change as development continues.
 
+Runtime configuration JSON files are loaded from the `config/` directory
+relative to the launch location. Keep that directory beside the executable
+when running a compiled build.
+
 ## Versioning
 
 CircuitWorks follows [Semantic Versioning](https://semver.org/).
