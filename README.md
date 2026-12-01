@@ -73,18 +73,31 @@ cd CircuitWorks
 Install the required Python libraries:
 
 ```bash
-python -m pip install pygame sympy
+python -m pip install pygame
 ```
 
 Additional dependencies may be required as the project develops.
 
 ### 3. Run CircuitWorks
 
-To launch the application, run:
+To launch the application from source, run:
 
 ```bash
-python "main menu.py"
+python main_menu.py
 ```
+
+### Build a Windows application
+
+Install PyInstaller and build the one-folder application:
+
+```bash
+python -m pip install pyinstaller
+python -m PyInstaller --clean main_menu.spec
+```
+
+The executable and its supporting runtime files are written to `dist/main_menu/`.
+Distribute the whole folder; `assets/` and `config/` are included beside the EXE
+and loaded externally. The build excludes unused SymPy and NumPy dependencies.
 
 **Note:** CircuitWorks is still under development. Some features may be incomplete, and the current version may require additional project modules or configuration before running successfully.
 
